@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,minimum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#2f55f0">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="시간표">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>내 시간표</title>
+<meta name="description" content="NEIS에서 우리 반 시간표와 급식을 한눈에 보는 웹페이지">
+<style>
+:root{color-scheme:light dark;--bg:#f3f5f9;--card:#fff;--tx:#18202f;--sub:#68718a;--line:#dfe4ee;--ac:#2f55f0;--hl:#e9eeff;--cl:92%;--ct:22%}
+@media(prefers-color-scheme:dark){:root{--bg:#0f121a;--card:#171b26;--tx:#e9ecf5;--sub:#99a2b9;--line:#2a3042;--ac:#8399ff;--hl:#1f2850;--cl:24%;--ct:92%}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.55 "Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif}
+main{max-width:940px;margin:0 auto;padding:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+h1{font-size:20px;margin:0 0 2px;letter-spacing:-.02em}
+h2{font-size:16px;margin:0 0 4px}
+.sub{color:var(--sub);font-size:13px;margin:4px 0}
+input,select,button{font:inherit;color:inherit;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 12px}
+button{cursor:pointer}
+button.p{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:600}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.row input[type=text]{flex:1;min-width:150px}
+.top{justify-content:space-between}
+.res{display:grid;gap:6px;max-height:240px;overflow:auto;margin:8px 0}
+.res button{text-align:left}
+.res button.on{border-color:var(--ac);background:var(--hl)}
+.res small{display:block;color:var(--sub)}
+.wrap{overflow-x:auto}
+table{border-collapse:separate;border-spacing:4px;width:100%;min-width:640px;table-layout:fixed}
+th{font-size:13px;padding:6px 2px}
+th.today{color:var(--ac)}
+th.pl,td.pl{width:62px;text-align:center;color:var(--sub);font-size:13px;font-weight:500;background:none}
+td{border-radius:10px;padding:8px 6px;text-align:center;vertical-align:middle;height:58px;font-weight:600;
+ background:hsl(var(--h,0) 55% var(--cl));color:hsl(var(--h,0) 40% var(--ct))}
+td.e{background:none;border:1px dashed var(--line);color:var(--sub);font-weight:400}
+td.lunch{background:var(--hl);color:var(--tx);font-weight:400;font-size:12px;text-align:left;height:auto;vertical-align:top}
+td.lunch ul{list-style:none;margin:0;padding:0}
+td.now{box-shadow:0 0 0 2px var(--ac)}
+html{-webkit-text-size-adjust:100%;touch-action:manipulation}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+input,select{font-size:16px}
+button,select,input{min-height:44px}
+td{position:relative}
+td.chg::after{content:"";position:absolute;top:5px;right:5px;width:8px;height:8px;border-radius:50%;background:#ff4d4f}
+td.lunch{cursor:pointer}td.lunch .tap{display:none}td.lunch.sel{box-shadow:0 0 0 2px var(--ac)}
+#notes:not(:empty){margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--hl);font-size:14px}
+#notes p{margin:4px 0}#notes button{margin-top:6px;min-height:36px;padding:6px 12px}
+#mealcard{display:none}
+.row button.on{border-color:var(--ac);background:var(--hl)}
+#mlist{margin:6px 0 0;padding-left:18px}
+.row select{flex:1;min-width:120px}
+@media(max-width:640px){
+ main{padding:10px}.card{padding:12px;border-radius:12px}
+ h1{font-size:18px}
+ table{min-width:0;border-spacing:3px}
+ th{font-size:12px}
+ th.pl,td.pl{width:44px;font-size:11px}
+ td{height:54px;padding:4px 2px;font-size:13px;border-radius:8px;word-break:keep-all;overflow-wrap:anywhere}
+ td.lunch{height:44px;text-align:center;vertical-align:middle}
+ td.lunch ul{display:none}td.lunch .tap{display:block}
+ #mealcard{display:block}
+ .top>.row{width:100%}.top .row button{flex:1;padding:8px 6px}
+}
+</style>
+</head>
+<body>
+<main>
+<section id="setup" class="card" hidden>
+ <h1>학교 설정</h1>
+ <p class="sub">학교를 검색하고 학년과 반을 정해 주세요.</p>
+ <div class="row"><select id="rg" aria-label="지역"><option value="">전체 지역</option></select><select id="kd" aria-label="학교급"><option value="">전체 학교급</option><option>초등학교</option><option>중학교</option><option>고등학교</option></select></div>
+ <div class="row"><input id="q" type="text" placeholder="학교 이름 또는 초성 (예: ㅎㅂㅈㅎㄱ)" aria-label="학교 이름" enterkeyhint="search"><button id="sb" class="p">검색</button></div>
+ <p class="sub">초성으로 찾으려면 지역과 학교급을 먼저 골라 주세요.</p>
+ <div id="res" class="res"></div>
+ <div class="row"><select id="gr" aria-label="학년"></select><input id="cn" type="number" min="1" max="40" placeholder="반" aria-label="반" style="width:90px"><span>반</span></div>
+ <div class="row"><button id="go" class="p">시작하기</button></div>
+ <p id="smsg" class="sub" role="status"></p>
+</section>
+
+<section id="app" hidden>
+ <div class="card">
+  <div class="row top">
+   <div><h1 id="title"></h1><div id="range" class="sub"></div></div>
+   <div class="row"><button id="prev" aria-label="지난주">◀</button><button id="now">이번 주</button><button id="next" aria-label="다음주">▶</button><button id="chg">학교 변경</button></div>
+  </div>
+  <p id="msg" class="sub" role="status"></p>
+  <div class="wrap"><table id="tb"></table></div>
+  <div id="notes" role="status"></div>
+ </div>
+ <div class="card" id="mealcard"><h2>점심 급식</h2><div id="dayb" class="row"></div><ul id="mlist"></ul></div>
+</section>
+</main>
+
+<script>
+const $=s=>document.querySelector(s),pad=n=>String(n).padStart(2,'0');
+const ymd=d=>''+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate());
+const LS={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const EP={'초등학교':'elsTimetable','중학교':'misTimetable','고등학교':'hisTimetable','특수학교':'spsTimetable'};
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const EMBED='__NEIS_KEY__',BK=EMBED.startsWith('__')?'':EMBED;
+const CHO='ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ',sc={};
+const apiKey=()=>BK;
+let cfg=LS.get('cfg'),sel=null,wk=null,seq=0,selDay='',data={tt:{},ml:{},maxP:6};
+
+function mon(d){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-((x.getDay()+6)%7));return x}
+function firstWeek(){const t=new Date(),w=mon(t);if(t.getDay()%6===0)w.setDate(w.getDate()+7);return w}
+function hue(s){let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))%360;return h}
+function errText(e){return e instanceof TypeError?'NEIS 서버에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.':(e&&e.message)||'알 수 없는 오류가 났어요.'}
+
+async function neis(path,params,key,max=Infinity){
+ const rows=[],size=key?1000:5;
+ for(let p=1;p<=40;p++){
+  const q=new URLSearchParams({Type:'json',pIndex:p,pSize:size,...params});
+  if(key)q.set('KEY',key);
+  const r=await fetch('https://open.neis.go.kr/hub/'+path+'?'+q);
+  if(!r.ok)throw new Error('NEIS 서버 오류 ('+r.status+')');
+  const j=await r.json();
+  if(j.RESULT){if(j.RESULT.CODE==='INFO-200')break;throw new Error(j.RESULT.MESSAGE||j.RESULT.CODE)}
+  const b=j[path];if(!b)break;
+  const res=b[0].head[1].RESULT;
+  if(res.CODE==='INFO-200')break;
+  if(res.CODE!=='INFO-000')throw new Error(res.MESSAGE);
+  const rs=(b[1]&&b[1].row)||[];rows.push(...rs);
+  if(rows.length>=b[0].head[0].list_total_count||rs.length<size||rows.length>=max)break;
+ }
+ return rows;
+}
+
+function fillGrades(kind){const n=kind==='초등학교'?6:3,g=$('#gr'),old=+g.value;g.replaceChildren();
+ for(let i=1;i<=n;i++){const o=el('option',0,i+'학년');o.value=i;g.append(o)}g.value=old&&old<=n?old:1}
+
+function cho(c){const n=c.charCodeAt(0)-0xAC00;return n>=0&&n<11172?CHO[Math.floor(n/588)]:c}
+function match(name,q){const a=[...q.replace(/\s/g,'')],n=[...name];
+ for(let i=0;i+a.length<=n.length;i++)if(a.every((c,j)=>CHO.includes(c)?cho(n[i+j])===c:n[i+j]===c))return true;return false}
+'B10 서울|C10 부산|D10 대구|E10 인천|F10 광주|G10 대전|H10 울산|I10 세종|J10 경기|K10 강원|M10 충북|N10 충남|P10 전북|Q10 전남|R10 경북|S10 경남|T10 제주'.split('|').forEach(x=>{const [v,n]=x.split(' '),o=el('option',0,n);o.value=v;$('#rg').append(o)});
+$('#q').onkeydown=e=>{if(e.key==='Enter')$('#sb').click()};
+$('#sb').onclick=async()=>{
+ const q=$('#q').value.trim(),rg=$('#rg').value,kd=$('#kd').value,m=$('#smsg'),box=$('#res'),isCho=[...q].some(c=>CHO.includes(c));
+ if(q.length<2){m.textContent='학교 이름을 두 글자 이상 입력해 주세요.';return}
+ if(isCho&&(!rg||!kd)){m.textContent='초성 검색은 지역과 학교급을 먼저 골라 주세요.';return}
+ if(isCho&&!BK){m.textContent='초성 검색은 인증키가 설정된 배포 버전에서만 돼요.';return}
+ m.textContent='검색 중…';box.replaceChildren();sel=null;
+ try{
+  let rs;
+  if(isCho){const k=rg+kd;sc[k]=sc[k]||await neis('schoolInfo',{ATPT_OFCDC_SC_CODE:rg,SCHUL_KND_SC_NM:kd},BK);rs=sc[k].filter(s=>match(s.SCHUL_NM,q)).slice(0,50)}
+  else rs=await neis('schoolInfo',{SCHUL_NM:q,...(rg&&{ATPT_OFCDC_SC_CODE:rg}),...(kd&&{SCHUL_KND_SC_NM:kd})},BK,30);
+  m.textContent=rs.length?rs.length+'개 학교를 찾았어요. 하나를 선택해 주세요.':'검색 결과가 없어요. 이름이나 지역·학교급을 다시 확인해 주세요.';
+  rs.forEach(s=>{
+   const b=el('button',0,s.SCHUL_NM);
+   b.append(el('small',0,s.ATPT_OFCDC_SC_NM+' · '+s.SCHUL_KND_SC_NM+' · '+(s.ORG_RDNMA||'')));
+   b.onclick=()=>{
+    if(!EP[s.SCHUL_KND_SC_NM]){m.textContent=s.SCHUL_KND_SC_NM+'는 지원하지 않아요. 초·중·고등학교를 선택해 주세요.';return}
+    sel={office:s.ATPT_OFCDC_SC_CODE,code:s.SD_SCHUL_CODE,name:s.SCHUL_NM,kind:s.SCHUL_KND_SC_NM};
+    [...box.children].forEach(x=>x.classList.toggle('on',x===b));
+    fillGrades(sel.kind);m.textContent=s.SCHUL_NM+' 선택됨. 학년과 반을 정해 주세요.';
+   };
+   box.append(b);
+  });
+ }catch(e){m.textContent=errText(e)}
+};
+
+$('#go').onclick=()=>{
+ const m=$('#smsg'),c=+$('#cn').value,g=+$('#gr').value;
+ if(!sel){m.textContent='먼저 학교를 검색해서 선택해 주세요.';return}
+ if(!Number.isInteger(c)||c<1||c>40){m.textContent='반은 1~40 사이의 숫자로 입력해 주세요.';return}
+ cfg={...sel,grade:g,cls:c};LS.set('cfg',cfg);openApp();
+};
+
+function openApp(){
+ $('#setup').hidden=true;$('#app').hidden=false;
+ $('#title').textContent=cfg.name+' '+cfg.grade+'학년 '+cfg.cls+'반';
+ wk=firstWeek();load();
+}
+$('#chg').onclick=()=>{
+ $('#app').hidden=true;$('#setup').hidden=false;
+ $('#q').value=cfg.name;fillGrades(cfg.kind);$('#gr').value=cfg.grade;$('#cn').value=cfg.cls;
+ sel={office:cfg.office,code:cfg.code,name:cfg.name,kind:cfg.kind};$('#smsg').textContent='';$('#res').replaceChildren();
+};
+$('#prev').onclick=()=>{wk.setDate(wk.getDate()-7);load()};
+$('#next').onclick=()=>{wk.setDate(wk.getDate()+7);load()};
+$('#now').onclick=()=>{wk=firstWeek();load()};
+
+async function ttRows(base,days){
+ const ep=EP[cfg.kind],p={...base,GRADE:cfg.grade,CLASS_NM:cfg.cls};
+ const k=apiKey();
+ if(k)return neis(ep,{...p,TI_FROM_YMD:days[0],TI_TO_YMD:days[4]},k);
+ const jobs=[];days.forEach(d=>{for(let P=1;P<=8;P++)jobs.push({...p,ALL_TI_YMD:d,PERIO:P})});
+ const out=[];
+ for(let i=0;i<jobs.length;i+=8)(await Promise.all(jobs.slice(i,i+8).map(j=>neis(ep,j,'')))).forEach(r=>out.push(...r));
+ return out;
+}
+async function load(){
+ const my=++seq,f=new Date(wk),days=[...Array(5)].map((_,i)=>{const d=new Date(wk);d.setDate(d.getDate()+i);return ymd(d)});f.setDate(f.getDate()+4);
+ const a=ymd(wk),b=ymd(f),base={ATPT_OFCDC_SC_CODE:cfg.office,SD_SCHUL_CODE:cfg.code};
+ $('#range').textContent=`${wk.getMonth()+1}월 ${wk.getDate()}일 ~ ${f.getMonth()+1}월 ${f.getDate()}일`;
+ $('#msg').textContent='NEIS에서 불러오는 중…';
+ const [t,m]=await Promise.allSettled([
+  ttRows(base,days),
+  neis('mealServiceDietInfo',{...base,MMEAL_SC_CODE:2,MLSV_FROM_YMD:a,MLSV_TO_YMD:b},apiKey())]);
+ if(my!==seq)return;
+ data={tt:{},ml:{},maxP:6,tErr:null,mErr:null};
+ if(t.status==='fulfilled')t.value.forEach(r=>{const p=+r.PERIO;if(!p)return;(data.tt[r.ALL_TI_YMD]??={})[p]??=r.ITRT_CNTNT;data.maxP=Math.max(data.maxP,p)});
+ else data.tErr=errText(t.reason);
+ if(m.status==='fulfilled')m.value.forEach(r=>{data.ml[r.MLSV_YMD]=String(r.DDISH_NM).split(/<br\s*\/?>/i).map(s=>s.replace(/\s*\([\d.\s]*\)/g,'').trim()).filter(Boolean)});
+ else data.mErr=errText(m.reason);
+ const msg=[];
+ if(data.tErr)msg.push('시간표 오류: '+data.tErr);
+ else if(!Object.keys(data.tt).length)msg.push('이 주의 시간표 정보가 없어요. 방학이나 휴일이거나 학년·반이 맞지 않을 수 있어요.');
+ if(data.mErr)msg.push('급식 오류: '+data.mErr);
+ $('#msg').textContent=msg.join(' ');
+ data.changes=[];
+ if(!data.tErr&&Object.keys(data.tt).length){
+  const old=LS.get(snapKey());
+  if(!old){if(wk>=mon(new Date()))LS.set(snapKey(),data.tt)}
+  else Object.keys(old).sort().forEach(k=>Object.keys(old[k]).sort((x,y)=>x-y).forEach(p=>{const nv=(data.tt[k]||{})[p];if(nv!==old[k][p])data.changes.push({date:k,p,old:old[k][p],nv})}));
+ }
+ const t0=ymd(new Date());selDay=days.includes(t0)?t0:days[0];
+ renderNotes();renderMeal();renderTable();
+}
+
+const snapKey=()=>'s:'+cfg.code+':'+cfg.grade+':'+cfg.cls+':'+ymd(wk);
+const days5=()=>[...Array(5)].map((_,i)=>{const d=new Date(wk);d.setDate(d.getDate()+i);return d});
+const josa=w=>{const c=w.charCodeAt(w.length-1)-0xAC00;return c>=0&&c<11172&&c%28===0?'랑':'이랑'};
+function renderNotes(){
+ const n=$('#notes');n.replaceChildren();if(!data.changes.length)return;
+ n.append(el('strong',0,'시간표가 바뀌었어요'));
+ data.changes.forEach(c=>n.append(el('p',0,`${+c.date.slice(4,6)}월/${+c.date.slice(6)}일 ${c.p}교시 '${c.old}'${josa(c.old)} 바뀌었어요. (지금은 ${c.nv?"'"+c.nv+"'":'수업 없음'})`)));
+ const b=el('button',0,'확인했어요');
+ b.onclick=()=>{LS.set(snapKey(),data.tt);data.changes=[];renderNotes();renderTable()};n.append(b);
+}
+function renderMeal(){
+ const b=$('#dayb'),l=$('#mlist');b.replaceChildren();l.replaceChildren();
+ days5().forEach((d,i)=>{const k=ymd(d),x=el('button',k===selDay?'on':'','월화수목금'[i]+' '+d.getDate());x.onclick=()=>{selDay=k;renderMeal();renderTable()};b.append(x)});
+ const m=data.ml[selDay];
+ if(m)m.forEach(t=>l.append(el('li',0,t)));else l.append(el('li','sub',data.mErr?'급식을 불러오지 못했어요.':'이 날은 급식 정보가 없어요.'));
+}
+function renderTable(){
+ const tb=$('#tb'),today=ymd(new Date()),days=days5(),ch=new Set(data.changes.map(c=>c.date+c.p));
+ tb.replaceChildren();
+ const hr=el('tr');hr.append(el('th','pl'));
+ days.forEach((d,i)=>hr.append(el('th',ymd(d)===today?'today':'','월화수목금'[i]+' '+(d.getMonth()+1)+'/'+d.getDate())));
+ tb.append(hr);
+ const period=p=>{const tr=el('tr');tr.append(el('td','pl',p+'교시'));
+  days.forEach(d=>{const k=ymd(d),s=data.tt[k]&&data.tt[k][p],c=el('td',s?'':'e',s||'–');
+   if(s)c.style.setProperty('--h',hue(s));
+   if(ch.has(k+p))c.classList.add('chg');
+   if(k===today)c.classList.add('now');tr.append(c)});return tr};
+ const lunch=()=>{const tr=el('tr');tr.append(el('td','pl','점심시간'));
+  days.forEach(d=>{const k=ymd(d),c=el('td','lunch'),m=data.ml[k];
+   if(m){const u=el('ul');m.forEach(x=>u.append(el('li',0,x)));c.append(u,el('span','tap','메뉴 보기'))}else c.textContent=data.mErr?'불러오지 못함':'급식 없음';
+   if(k===today)c.classList.add('now');if(k===selDay)c.classList.add('sel');
+   c.onclick=()=>{selDay=k;renderMeal();renderTable()};tr.append(c)});return tr};
+ for(let p=1;p<=data.maxP;p++){tb.append(period(p));if(p===4)tb.append(lunch())}
+}
+
+
+document.addEventListener('gesturestart',e=>e.preventDefault());
+if(cfg&&cfg.code)openApp();else{$('#setup').hidden=false;fillGrades('중학교')}
+</script>
+</body>
+</html>
