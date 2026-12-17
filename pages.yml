@@ -22,9 +22,22 @@ jobs:
         env:
           NEIS_KEY: ${{ secrets.NEIS_KEY }}
         run: |
+          KEY=$(printf '%s' "$NEIS_KEY" | tr -d '[:space:]')
+          if [ -z "$KEY" ]; then
+            echo "::error::NEIS_KEY 시크릿이 비어 있거나 찾을 수 없어요. Settings > Secrets and variables > Actions > Repository secrets 에 NEIS_KEY 이름으로 등록했는지 확인해 주세요."
+            exit 1
+          fi
+          if ! printf '%s' "$KEY" | grep -Eq '^[A-Za-z0-9_-]+$'; then
+            echo "::error::NEIS_KEY에 이상한 문자가 들어 있어요. 인증키만 정확히 붙여넣어 주세요."
+            exit 1
+          fi
           mkdir site
           cp -r icon* manifest.webmanifest site/
-          sed "s|__NEIS_KEY__|${NEIS_KEY}|" index.html > site/index.html
+          sed "s|__NEIS_KEY__|${KEY}|" index.html > site/index.html
+          if grep -q "__NEIS_KEY__" site/index.html; then
+            echo "::error::인증키를 넣지 못했어요."
+            exit 1
+          fi
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
