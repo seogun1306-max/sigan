@@ -23,7 +23,7 @@ jobs:
           NEIS_KEY: ${{ secrets.NEIS_KEY }}
         run: |
           mkdir site
-          cp -r icons manifest.webmanifest site/
+          cp -r icon* manifest.webmanifest site/
           sed "s|__NEIS_KEY__|${NEIS_KEY}|" index.html > site/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
