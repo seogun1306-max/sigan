@@ -63,13 +63,14 @@ td.lunch{cursor:pointer}td.lunch .tap{display:none}td.lunch.sel{box-shadow:0 0 0
  h1{font-size:18px}
  table{min-width:0;border-spacing:3px}
  th{font-size:12px}
- th.pl,td.pl{width:44px;font-size:11px}
+ th.pl,td.pl{width:52px;font-size:11px;padding-left:0;padding-right:0}
  td{height:54px;padding:4px 2px;font-size:13px;border-radius:8px;word-break:keep-all;overflow-wrap:anywhere}
  td.lunch{height:44px;text-align:center;vertical-align:middle}
  td.lunch ul{display:none}td.lunch .tap{display:block}
  #mealcard{display:block}
  .top>.row{width:100%}.top .row button{flex:1;padding:8px 6px}
 }
+th.pl,td.pl{white-space:nowrap}
 td.pl small{display:block;font-size:10px;line-height:1.25;font-weight:400;white-space:nowrap}
 #tmset summary{cursor:pointer;font-weight:600}
 #tmset .row label{display:flex;gap:6px;align-items:center}
@@ -124,14 +125,16 @@ let cfg=LS.get('cfg'),sel=null,wk=null,seq=0,selDay='',data={tt:{},ml:{},maxP:6}
 function mon(d){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-((x.getDay()+6)%7));return x}
 function firstWeek(){const t=new Date(),w=mon(t);if(t.getDay()%6===0)w.setDate(w.getDate()+7);return w}
 function hue(s){let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))%360;return h}
-function errText(e){return e instanceof TypeError?'NEIS 서버에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.':(e&&e.message)||'알 수 없는 오류가 났어요.'}
+function errText(e){const m=(e&&e.message)||'';
+ return e instanceof TypeError||/failed to fetch|load failed|networkerror|network request/i.test(m)?'NEIS 서버에 연결하지 못했어요. 인터넷 연결, 광고 차단 확장 프로그램, 학교·공용 와이파이를 확인하고 다시 시도해 주세요.':m||'알 수 없는 오류가 났어요.'}
+async function get(u){for(let i=0;;i++){try{return await fetch(u)}catch(e){console.error('NEIS 요청 실패',e);if(i>=1)throw e;await new Promise(r=>setTimeout(r,700))}}}
 
 async function neis(path,params,key,max=Infinity){
  const rows=[],size=key?1000:5;
  for(let p=1;p<=40;p++){
   const q=new URLSearchParams({Type:'json',pIndex:p,pSize:size,...params});
   if(key)q.set('KEY',key);
-  const r=await fetch('https://open.neis.go.kr/hub/'+path+'?'+q);
+  const r=await get('https://open.neis.go.kr/hub/'+path+'?'+q);
   if(!r.ok)throw new Error('NEIS 서버 오류 ('+r.status+')');
   const j=await r.json();
   if(j.RESULT){if(j.RESULT.CODE==='INFO-200')break;throw new Error(j.RESULT.MESSAGE||j.RESULT.CODE)}
