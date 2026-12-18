@@ -70,6 +70,10 @@ td.lunch{cursor:pointer}td.lunch .tap{display:none}td.lunch.sel{box-shadow:0 0 0
  #mealcard{display:block}
  .top>.row{width:100%}.top .row button{flex:1;padding:8px 6px}
 }
+td.pl small{display:block;font-size:10px;line-height:1.25;font-weight:400;white-space:nowrap}
+#tmset summary{cursor:pointer;font-weight:600}
+#tmset .row label{display:flex;gap:6px;align-items:center}
+#tmset input[type=number]{width:76px}
 </style>
 </head>
 <body>
@@ -96,6 +100,12 @@ td.lunch{cursor:pointer}td.lunch .tap{display:none}td.lunch.sel{box-shadow:0 0 0
   <div class="wrap"><table id="tb"></table></div>
   <div id="notes" role="status"></div>
  </div>
+ <details class="card" id="tmset"><summary>수업 시간 설정</summary>
+  <p class="sub">NEIS는 수업 시작·종료 시각을 제공하지 않아요. 우리 학교 시간에 맞게 한 번만 입력하면 교시 밑에 표시돼요.</p>
+  <div class="row"><label>1교시 시작 <input id="ts" type="time"></label><label>수업 <input id="tc" type="number" inputmode="numeric"> 분</label></div>
+  <div class="row"><label>쉬는 시간 <input id="tbk" type="number" inputmode="numeric"> 분</label><label>점심시간 <input id="tlu" type="number" inputmode="numeric"> 분</label></div>
+  <div class="row"><button id="tsave" class="p">저장</button><button id="treset">기본값</button></div>
+  <p id="tmsg" class="sub" role="status"></p></details>
  <div class="card" id="mealcard"><h2>점심 급식</h2><div id="dayb" class="row"></div><ul id="mlist"></ul></div>
 </section>
 </main>
@@ -187,7 +197,7 @@ $('#chg').onclick=()=>{
 };
 $('#prev').onclick=()=>{wk.setDate(wk.getDate()-7);load()};
 $('#next').onclick=()=>{wk.setDate(wk.getDate()+7);load()};
-$('#now').onclick=()=>{wk=firstWeek();load()};
+$('#now').onclick=()=>{wk=firstWeek();fillTm();$('#tmsg').textContent='';load()};
 
 async function ttRows(base,days){
  const ep=EP[cfg.kind],p={...base,GRADE:cfg.grade,CLASS_NM:cfg.cls};
@@ -230,10 +240,18 @@ async function load(){
 const snapKey=()=>'s:'+cfg.code+':'+cfg.grade+':'+cfg.cls+':'+ymd(wk);
 const days5=()=>[...Array(5)].map((_,i)=>{const d=new Date(wk);d.setDate(d.getDate()+i);return d});
 const josa=w=>{const c=w.charCodeAt(w.length-1)-0xAC00;return c>=0&&c<11172&&c%28===0?'랑':'이랑'};
+const wd=d=>'일월화수목금토'[new Date(+d.slice(0,4),+d.slice(4,6)-1,+d.slice(6)).getDay()];
+const fmt=c=>`${+c.date.slice(4,6)}월/${+c.date.slice(6)}일(${wd(c.date)}) ${c.p}교시`;
+function pairChanges(ch){const used=new Set(),out=[];
+ ch.forEach((a,i)=>{if(used.has(i))return;used.add(i);
+  const j=ch.findIndex((b,k)=>k>i&&!used.has(k)&&a.nv&&b.nv&&a.old===b.nv&&a.nv===b.old);
+  if(j>=0){used.add(j);out.push(`${fmt(a)} '${a.old}' ↔ ${fmt(ch[j])} '${ch[j].old}' 서로 바뀌었어요.`)}
+  else out.push(`${fmt(a)} '${a.old}'${josa(a.old)} 바뀌었어요. (지금은 ${a.nv?"'"+a.nv+"'":'수업 없음'})`)});
+ return out}
 function renderNotes(){
  const n=$('#notes');n.replaceChildren();if(!data.changes.length)return;
  n.append(el('strong',0,'시간표가 바뀌었어요'));
- data.changes.forEach(c=>n.append(el('p',0,`${+c.date.slice(4,6)}월/${+c.date.slice(6)}일 ${c.p}교시 '${c.old}'${josa(c.old)} 바뀌었어요. (지금은 ${c.nv?"'"+c.nv+"'":'수업 없음'})`)));
+ pairChanges(data.changes).forEach(t=>n.append(el('p',0,t)));
  const b=el('button',0,'확인했어요');
  b.onclick=()=>{LS.set(snapKey(),data.tt);data.changes=[];renderNotes();renderTable()};n.append(b);
 }
@@ -244,17 +262,17 @@ function renderMeal(){
  if(m)m.forEach(t=>l.append(el('li',0,t)));else l.append(el('li','sub',data.mErr?'급식을 불러오지 못했어요.':'이 날은 급식 정보가 없어요.'));
 }
 function renderTable(){
- const tb=$('#tb'),today=ymd(new Date()),days=days5(),ch=new Set(data.changes.map(c=>c.date+c.p));
+ const tb=$('#tb'),today=ymd(new Date()),days=days5(),TM=times(),ch=new Set(data.changes.map(c=>c.date+c.p));
  tb.replaceChildren();
  const hr=el('tr');hr.append(el('th','pl'));
  days.forEach((d,i)=>hr.append(el('th',ymd(d)===today?'today':'','월화수목금'[i]+' '+(d.getMonth()+1)+'/'+d.getDate())));
  tb.append(hr);
- const period=p=>{const tr=el('tr');tr.append(el('td','pl',p+'교시'));
+ const period=p=>{const tr=el('tr');tr.append(lab(p+'교시',TM[p]));
   days.forEach(d=>{const k=ymd(d),s=data.tt[k]&&data.tt[k][p],c=el('td',s?'':'e',s||'–');
    if(s)c.style.setProperty('--h',hue(s));
    if(ch.has(k+p))c.classList.add('chg');
    if(k===today)c.classList.add('now');tr.append(c)});return tr};
- const lunch=()=>{const tr=el('tr');tr.append(el('td','pl','점심시간'));
+ const lunch=()=>{const tr=el('tr');tr.append(lab('점심시간',TM.lunch));
   days.forEach(d=>{const k=ymd(d),c=el('td','lunch'),m=data.ml[k];
    if(m){const u=el('ul');m.forEach(x=>u.append(el('li',0,x)));c.append(u,el('span','tap','메뉴 보기'))}else c.textContent=data.mErr?'불러오지 못함':'급식 없음';
    if(k===today)c.classList.add('now');if(k===selDay)c.classList.add('sel');
@@ -263,6 +281,17 @@ function renderTable(){
 }
 
 
+const DEF={'초등학교':{s:'09:00',c:40,b:10,l:50},'중학교':{s:'09:00',c:45,b:10,l:50},'고등학교':{s:'08:40',c:50,b:10,l:60},'특수학교':{s:'09:00',c:40,b:10,l:50}};
+const tmKey=()=>'tm:'+cfg.code,hm=x=>pad(Math.floor(x/60)%24)+':'+pad(x%60);
+const tmCfg=()=>({...DEF[cfg.kind],...(LS.get(tmKey())||{})});
+function times(){const t=tmCfg(),[h,m]=t.s.split(':').map(Number),o={};let c=h*60+m;
+ for(let p=1;p<=8;p++){o[p]=[c,c+t.c];c+=t.c;if(p===4){o.lunch=[c,c+t.l];c+=t.l}else c+=t.b}return o}
+function lab(t,r){const c=el('td','pl',t);if(r)c.append(el('small',0,hm(r[0])),el('small',0,'~'+hm(r[1])));return c}
+function fillTm(){const t=tmCfg();$('#ts').value=t.s;$('#tc').value=t.c;$('#tbk').value=t.b;$('#tlu').value=t.l}
+$('#tsave').onclick=()=>{const s=$('#ts').value,c=+$('#tc').value,b=+$('#tbk').value,l=+$('#tlu').value,m=$('#tmsg');
+ if(!(/^\d{2}:\d{2}$/.test(s)&&c>=20&&c<=90&&b>=0&&b<=30&&l>=20&&l<=120)){m.textContent='값을 확인해 주세요. (수업 20~90분, 쉬는 시간 0~30분, 점심 20~120분)';return}
+ LS.set(tmKey(),{s,c,b,l});m.textContent='저장했어요.';renderTable()};
+$('#treset').onclick=()=>{try{localStorage.removeItem(tmKey())}catch(e){}fillTm();$('#tmsg').textContent='기본값으로 돌렸어요.';renderTable()};
 document.addEventListener('gesturestart',e=>e.preventDefault());
 if(cfg&&cfg.code)openApp();else{$('#setup').hidden=false;fillGrades('중학교')}
 </script>
